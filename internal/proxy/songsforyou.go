@@ -301,6 +301,7 @@ func toChildren(songs []navidrome.Song, reason string) []subsonic.Child {
 			Artist:      s.Artist,
 			ArtistID:    s.ArtistID,
 			AlbumID:     s.AlbumID,
+			Genre:       s.Genre,
 			CoverArt:    s.CoverArt,
 			Duration:    s.Duration,
 			Suffix:      s.Suffix,

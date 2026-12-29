@@ -142,6 +142,22 @@ func (h *recommender) buildDaylist(ctx context.Context, ap url.Values, user stri
 		shuffle(unheard, rng)
 		takeInto(fresh, unheard, need)
 	}
+
+	// Without outside data about artists (Last.fm not set up, say) neither of those
+	// finds anything, so fall back to unheard songs in the same genres.
+	if len(fresh.songs) < need {
+		var tagged []scoredSong
+		for _, s := range intoSongs {
+			tagged = append(tagged, scoredSong{Play: store.Play{Artist: s.Genre}, Score: 1})
+		}
+		genres := rankArtists(tagged)
+		var unheard []subsonic.Child
+		for i, songs := range h.randomByGenre(ctx, ap, genres, count) {
+			unheard = append(unheard, toChildren(songs, "More "+genres[i].Name)...)
+		}
+		shuffle(unheard, rng)
+		takeInto(fresh, unheard, need)
+	}
 	return append(intoSongs, fresh.songs...)
 }
 

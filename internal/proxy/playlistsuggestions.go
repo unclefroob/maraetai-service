@@ -146,18 +146,7 @@ func (h *recommender) suggestFor(ctx context.Context, ap url.Values, user string
 		}
 	}
 
-	if len(genres) > 3 {
-		genres = genres[:3]
-	}
-	byGenre := make([][]navidrome.Song, len(genres))
-	eachLimited(len(genres), func(i int) {
-		songs, err := h.nd.GetRandomSongsByGenre(ctx, genres[i].Name, count, ap)
-		if err != nil {
-			h.log.Warn("playlistSuggestions: genre lookup failed", "genre", genres[i].Name, "err", err)
-			return
-		}
-		byGenre[i] = songs
-	})
+	byGenre := h.randomByGenre(ctx, ap, genres, count)
 	for i, songs := range byGenre {
 		for _, c := range toChildren(songs, "More "+genres[i].Name) {
 			add(c, psWeightGenre*genres[i].Weight/genres[0].Weight)

@@ -26,6 +26,7 @@ type fakeLibrary struct {
 	genre     map[string]string   // artist → genre
 	similar   map[string][]string // artist → similar artists
 	gone      map[string]bool
+	noTop     bool // no outside data on popular songs
 }
 
 func (f *fakeLibrary) song(id string) map[string]any {
@@ -77,7 +78,9 @@ func (f *fakeLibrary) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		resp["artistInfo2"] = map[string]any{"similarArtist": refs}
 	case "getTopSongs.view":
-		resp["topSongs"] = map[string]any{"song": songs(five(q.Get("artist")))}
+		if !f.noTop {
+			resp["topSongs"] = map[string]any{"song": songs(five(q.Get("artist")))}
+		}
 	case "getRandomSongs.view":
 		var ids []string
 		for artist, g := range f.genre {
@@ -334,6 +337,29 @@ func TestDaylist(t *testing.T) {
 	e.now = e.now.Add(12 * time.Hour)
 	if r := e.call("ann", "getDaylist?count=15").Daylist; r.Name != "Wednesday morning" || fmt.Sprint(r.Song) == before {
 		t.Errorf("daylist didn't move on: %q", r.Name)
+	}
+}
+
+func TestDaylistFindsNewSongsWithoutOutsideData(t *testing.T) {
+	lib := &fakeLibrary{noTop: true, genre: map[string]string{"G": "Folk", "M": "Metal"}}
+	for i := 0; i < dlMinSongs; i++ {
+		lib.genre[fmt.Sprintf("A%d", i)] = "Folk"
+	}
+	e := newRecEnv(t, lib, tuesday7pm)
+	for i := 0; i < dlMinSongs; i++ {
+		e.play("ann", fmt.Sprintf("A%d-1", i), tuesday7pm.Add(-time.Hour))
+	}
+	var fresh []recSong
+	for _, s := range e.call("ann", "getDaylist").Daylist.Song {
+		if s.Reason != "" {
+			fresh = append(fresh, s)
+			if s.Artist == "M" || strings.HasSuffix(s.ID, "-1") && s.Artist != "G" {
+				t.Errorf("%s isn't a new song in the same genre", s.ID)
+			}
+		}
+	}
+	if len(fresh) == 0 {
+		t.Error("no new songs")
 	}
 }
 

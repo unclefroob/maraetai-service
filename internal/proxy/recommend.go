@@ -346,3 +346,21 @@ func (p *picker) add(c subsonic.Child) bool {
 }
 
 func seeded(key string) *rand.Rand { return rand.New(rand.NewSource(int64(hashSeed(key)))) }
+
+// randomByGenre returns random library songs for each of the three heaviest
+// genres, in the same order.
+func (h *recommender) randomByGenre(ctx context.Context, ap url.Values, genres []weightedArtist, count int) [][]navidrome.Song {
+	if len(genres) > 3 {
+		genres = genres[:3]
+	}
+	out := make([][]navidrome.Song, len(genres))
+	eachLimited(len(genres), func(i int) {
+		songs, err := h.nd.GetRandomSongsByGenre(ctx, genres[i].Name, count, ap)
+		if err != nil {
+			h.log.Warn("recommend: genre lookup failed", "genre", genres[i].Name, "err", err)
+			return
+		}
+		out[i] = songs
+	})
+	return out
+}
