@@ -6,6 +6,7 @@ package navidrome
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -40,6 +41,7 @@ type Song struct {
 	Suffix      string `json:"suffix"`
 	ContentType string `json:"contentType"`
 	BitRate     int    `json:"bitRate"`
+	Genre       string `json:"genre"`
 }
 
 // Album is an album stub. Year lets the caller order a discography.
@@ -197,10 +199,42 @@ func (c *Client) GetTopSongs(ctx context.Context, artistName string, count int, 
 	return sr.Response.TopSongs.Song, nil
 }
 
+type playlistResponse struct {
+	Response struct {
+		Status   string `json:"status"`
+		Playlist *struct {
+			Entry []Song `json:"entry"`
+		} `json:"playlist"`
+		Error *apiError `json:"error"`
+	} `json:"subsonic-response"`
+}
+
+// GetPlaylistSongs returns a playlist's songs. Upstream applies the caller's own
+// access, so a private playlist of someone else's comes back as an error.
+func (c *Client) GetPlaylistSongs(ctx context.Context, id string, auth url.Values) ([]Song, error) {
+	var pr playlistResponse
+	if err := c.get(ctx, "getPlaylist.view", url.Values{"id": {id}}, auth, &pr); err != nil {
+		return nil, err
+	}
+	if pr.Response.Status != "ok" || pr.Response.Playlist == nil {
+		return nil, subsonicError(pr.Response.Error, "getPlaylist")
+	}
+	return pr.Response.Playlist.Entry, nil
+}
+
+// GetRandomSongsByGenre returns random library songs tagged with a genre.
+func (c *Client) GetRandomSongsByGenre(ctx context.Context, genre string, count int, auth url.Values) ([]Song, error) {
+	return c.randomSongs(ctx, url.Values{"size": {strconv.Itoa(count)}, "genre": {genre}}, auth)
+}
+
 // GetRandomSongs returns random songs from the library.
 func (c *Client) GetRandomSongs(ctx context.Context, count int, auth url.Values) ([]Song, error) {
+	return c.randomSongs(ctx, url.Values{"size": {strconv.Itoa(count)}}, auth)
+}
+
+func (c *Client) randomSongs(ctx context.Context, extra, auth url.Values) ([]Song, error) {
 	var sr songListResponse
-	if err := c.get(ctx, "getRandomSongs.view", url.Values{"size": {strconv.Itoa(count)}}, auth, &sr); err != nil {
+	if err := c.get(ctx, "getRandomSongs.view", extra, auth, &sr); err != nil {
 		return nil, err
 	}
 	if sr.Response.Status != "ok" {
@@ -334,9 +368,27 @@ func (c *Client) get(ctx context.Context, endpoint string, extra, auth url.Value
 	return nil
 }
 
+// APIError is a failure the upstream reported in the response body.
+type APIError struct {
+	Endpoint string
+	Code     int
+	Message  string
+}
+
+func (e *APIError) Error() string {
+	return fmt.Sprintf("%s: subsonic error %d: %s", e.Endpoint, e.Code, e.Message)
+}
+
+// IsNotFound reports whether upstream said the item doesn't exist (or that this
+// user can't see it), as opposed to a timeout or an outage.
+func IsNotFound(err error) bool {
+	var e *APIError
+	return errors.As(err, &e) && e.Code == 70
+}
+
 func subsonicError(e *apiError, endpoint string) error {
 	if e != nil {
-		return fmt.Errorf("%s: subsonic error %d: %s", endpoint, e.Code, e.Message)
+		return &APIError{Endpoint: endpoint, Code: e.Code, Message: e.Message}
 	}
 	return fmt.Errorf("%s: empty or failed response", endpoint)
 }
