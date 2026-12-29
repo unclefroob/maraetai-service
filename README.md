@@ -27,6 +27,18 @@ upstream edits/deletes. Recording is async and never blocks playback.
   history (your rotation + similar-artist discovery via `getArtistInfo2` +
   serendipity), each track tagged with a `reason`. Falls back to favourites +
   random for a new listener.
+- **Playlist suggestions** — `getPlaylistSuggestions?id=&count=`: songs that fit a
+  playlist and aren't in it, from similar artists, matching genres and songs you
+  play in the same sitting. An empty playlist gets your recent songs instead
+  (`basis: "recent"`).
+- **Daylist** — `getDaylist?count=&tz=`: what you're into at this time of day, plus
+  some songs you haven't played (these carry a `reason`). It changes in the
+  morning, afternoon and evening. `tz` is minutes east of UTC.
+- **Mixes with a friend** — one playlist made from what two people play. Nobody's
+  listening is shown until both have agreed, and declining isn't announced.
+  `getMixPeople` lists who you can ask, `createMix?with=` invites,
+  `answerMix?id=&accept=` answers, `getMixes` and `getMix?id=` read, and
+  `leaveMix?id=` ends the mix for both (or cancels an unanswered invite).
 - **Fast artist play** — `getArtistSongs`: a whole discography in one client
   round-trip; the proxy does the per-album fan-out server-side, concurrently.
 - **Web player + admin** — an embedded single-page app at **`/app/`** (served
@@ -70,6 +82,8 @@ app → proxy
         ├─ /rest/getRecentlyPlayed[.view] → served from the play store (auth via upstream ping)
         ├─ /rest/getOnRepeat[.view]       → most-replayed songs (song-level On Repeat, from the play store)
         ├─ /rest/getSongsForYou[.view]    → personalized daily mix (rotation + similar-artist discovery), from play history
+        ├─ /rest/getPlaylistSuggestions, getDaylist   → recommendations
+        ├─ /rest/getMixPeople, getMixes, getMix, createMix, answerMix, leaveMix → mixes with a friend
         ├─ /rest/getArtistSongs[.view]    → whole-discography fan-out done server-side (1 client round-trip)
         ├─ /rest/search3[.view]           → forwarded, with lyrics-blob "artists" filtered out of the result
         └─ everything else                → streaming reverse proxy → Navidrome

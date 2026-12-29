@@ -110,6 +110,9 @@ func New(upstream *url.URL, st *store.Store, navidromePublicURL string, videosDi
 		mux.Handle("/rest/getUsers", users)
 		mux.Handle("/rest/getUsers.view", users)
 
+		// Playlist suggestions, the daylist and two-person mixes.
+		registerRecommendations(mux, newRecommender(st, nd, log), auth.NewValidator(upstream))
+
 		// M4: JSON stats API + the embedded SPA that consumes it (and the
 		// recents endpoint above). The SPA lives at /app/ so it never shadows
 		// the Subsonic surface forwarded to Navidrome.

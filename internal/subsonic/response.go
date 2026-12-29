@@ -22,6 +22,7 @@ const (
 	ErrRequiredParam     = 10
 	ErrWrongCredentials  = 40
 	ErrUserNotAuthorized = 50
+	ErrNotFound          = 70
 )
 
 // Child mirrors the Subsonic "Child" object for a song, plus a non-standard
@@ -48,6 +49,52 @@ type Child struct {
 	// Reason is a non-standard extension explaining why a song was recommended
 	// (e.g. getSongsForYou: "Because you play AGA").
 	Reason string `xml:"reason,attr,omitempty" json:"reason,omitempty"`
+	// From is a non-standard extension used by getMix: whose listening the song
+	// came from, relative to the caller ("me", "them" or "both").
+	From string `xml:"from,attr,omitempty" json:"from,omitempty"`
+}
+
+// PlaylistSuggestions is the getPlaylistSuggestions response: a ranked pool the
+// client shows a few of and draws replacements from. Basis is "playlist", or
+// "recent" when the playlist was empty and the songs come from recent listening.
+type PlaylistSuggestions struct {
+	Basis string  `xml:"basis,attr" json:"basis"`
+	Song  []Child `xml:"song" json:"song,omitempty"`
+}
+
+// Daylist is the getDaylist response. Songs without a reason are ones the user
+// has been playing; songs with one are new to them. No songs means there isn't
+// enough recent listening to build one.
+type Daylist struct {
+	ID         string  `xml:"id,attr" json:"id"`
+	Name       string  `xml:"name,attr" json:"name"`
+	Part       string  `xml:"part,attr" json:"part"`
+	ValidUntil int64   `xml:"validUntil,attr" json:"validUntil"`
+	Song       []Child `xml:"song" json:"song,omitempty"`
+}
+
+// Mix is a playlist shared by two people. Status is relative to the caller:
+// "waiting" (they were invited), "invited" (the caller was) or "active".
+type Mix struct {
+	ID      int64   `xml:"id,attr" json:"id"`
+	Partner string  `xml:"partner,attr" json:"partner"`
+	Status  string  `xml:"status,attr" json:"status"`
+	Song    []Child `xml:"song" json:"song,omitempty"`
+}
+
+// Mixes is the getMixes response.
+type Mixes struct {
+	Mix []Mix `xml:"mix" json:"mix,omitempty"`
+}
+
+// MixPerson is someone the caller can invite to a mix.
+type MixPerson struct {
+	Name string `xml:"name,attr" json:"name"`
+}
+
+// MixPeople is the getMixPeople response.
+type MixPeople struct {
+	Person []MixPerson `xml:"person" json:"person,omitempty"`
 }
 
 // RecentlyPlayed is the container for the getRecentlyPlayed response.
@@ -123,6 +170,12 @@ type body struct {
 	Favourites     *Favourites     `xml:"favourites,omitempty" json:"favourites,omitempty"`
 	ArtistsPage    *ArtistsPage    `xml:"artistList,omitempty" json:"artistList,omitempty"`
 	Users          *Users          `xml:"users,omitempty" json:"users,omitempty"`
+
+	PlaylistSuggestions *PlaylistSuggestions `xml:"playlistSuggestions,omitempty" json:"playlistSuggestions,omitempty"`
+	Daylist             *Daylist             `xml:"daylist,omitempty" json:"daylist,omitempty"`
+	Mixes               *Mixes               `xml:"mixes,omitempty" json:"mixes,omitempty"`
+	Mix                 *Mix                 `xml:"mix,omitempty" json:"mix,omitempty"`
+	MixPeople           *MixPeople           `xml:"mixPeople,omitempty" json:"mixPeople,omitempty"`
 }
 
 type xmlEnvelope struct {
@@ -172,6 +225,36 @@ func WriteUsers(w http.ResponseWriter, q url.Values, usernames []string) {
 		users[i] = User{Username: u}
 	}
 	write(w, q, body{Users: &Users{User: users}})
+}
+
+// WritePlaylistSuggestions writes a successful getPlaylistSuggestions response.
+func WritePlaylistSuggestions(w http.ResponseWriter, q url.Values, p PlaylistSuggestions) {
+	write(w, q, body{PlaylistSuggestions: &p})
+}
+
+// WriteDaylist writes a successful getDaylist response.
+func WriteDaylist(w http.ResponseWriter, q url.Values, d Daylist) {
+	write(w, q, body{Daylist: &d})
+}
+
+// WriteMixes writes a successful getMixes response.
+func WriteMixes(w http.ResponseWriter, q url.Values, mixes []Mix) {
+	write(w, q, body{Mixes: &Mixes{Mix: mixes}})
+}
+
+// WriteMix writes one mix, with its songs when they were asked for.
+func WriteMix(w http.ResponseWriter, q url.Values, m Mix) {
+	write(w, q, body{Mix: &m})
+}
+
+// WriteMixPeople writes a successful getMixPeople response.
+func WriteMixPeople(w http.ResponseWriter, q url.Values, people []MixPerson) {
+	write(w, q, body{MixPeople: &MixPeople{Person: people}})
+}
+
+// WriteOK writes an empty successful response.
+func WriteOK(w http.ResponseWriter, q url.Values) {
+	write(w, q, body{})
 }
 
 // WriteError writes a Subsonic error response. Note: Subsonic conveys errors in

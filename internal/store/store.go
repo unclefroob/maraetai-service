@@ -92,7 +92,8 @@ CREATE TABLE IF NOT EXISTS plays (
     content_type TEXT    NOT NULL DEFAULT '',
     bit_rate     INTEGER NOT NULL DEFAULT 0
 );
-CREATE INDEX IF NOT EXISTS idx_plays_user_time ON plays (user, played_at DESC);`
+CREATE INDEX IF NOT EXISTS idx_plays_user_time ON plays (user, played_at DESC);
+CREATE INDEX IF NOT EXISTS idx_plays_user_lower_time ON plays (lower(user), played_at);` + mixSchema
 	if _, err := s.db.Exec(schema); err != nil {
 		return fmt.Errorf("migrate: %w", err)
 	}
