@@ -66,7 +66,8 @@ func (h *mixHandlers) list(w http.ResponseWriter, r *http.Request, q url.Values,
 }
 
 // invitable lists everyone else known to the service that user has no mix with.
-func (h *mixHandlers) invitable(ctx context.Context, user string) ([]string, error) {
+// withInvites adds people whose invite is waiting for user's answer.
+func (h *mixHandlers) invitable(ctx context.Context, user string, withInvites bool) ([]string, error) {
 	known, err := h.rec.store.DistinctUsers(ctx)
 	if err != nil {
 		return nil, err
@@ -78,7 +79,7 @@ func (h *mixHandlers) invitable(ctx context.Context, user string) ([]string, err
 	// The same person can appear under more than one capitalisation.
 	skip := map[string]bool{"": true, strings.ToLower(user): true}
 	for _, m := range mixes {
-		if _, ok := view(m, user); ok {
+		if v, ok := view(m, user); ok && !(withInvites && v.Status == "invited") {
 			skip[strings.ToLower(m.Partner(user))] = true
 		}
 	}
@@ -94,7 +95,7 @@ func (h *mixHandlers) invitable(ctx context.Context, user string) ([]string, err
 }
 
 func (h *mixHandlers) people(w http.ResponseWriter, r *http.Request, q url.Values, user string) {
-	names, err := h.invitable(r.Context(), user)
+	names, err := h.invitable(r.Context(), user, false)
 	if err != nil {
 		h.fail(w, q, "people", err)
 		return
@@ -107,7 +108,8 @@ func (h *mixHandlers) people(w http.ResponseWriter, r *http.Request, q url.Value
 }
 
 func (h *mixHandlers) create(w http.ResponseWriter, r *http.Request, q url.Values, user string) {
-	names, err := h.invitable(r.Context(), user)
+	// Their invite may have arrived after user opened the list. Asking them is a yes.
+	names, err := h.invitable(r.Context(), user, true)
 	if err != nil {
 		h.fail(w, q, "people", err)
 		return

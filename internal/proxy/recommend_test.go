@@ -482,6 +482,17 @@ func TestMixDeclineIsQuiet(t *testing.T) {
 	}
 }
 
+func TestMixInvitesCross(t *testing.T) {
+	e := mixEnv(t)
+	e.call("ann", "createMix?with=bob")
+	if m := e.call("bob", "createMix?with=ann").Mix; m.Status != "active" {
+		t.Errorf("asking someone who already asked: %+v", m)
+	}
+	if e.mixes("ann") != "bob:active" || e.mixes("bob") != "ann:active" {
+		t.Errorf("mixes: %q %q", e.mixes("ann"), e.mixes("bob"))
+	}
+}
+
 func TestMixRefusals(t *testing.T) {
 	e := mixEnv(t)
 	for _, who := range []string{"ann", "nobody", ""} {
